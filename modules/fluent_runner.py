@@ -116,6 +116,7 @@ class FluentSubcaseSolver:
         self.spatial_discretization = self._build_spatial_discretization()
         self.fluent_run = FluentRun.generate_new_run(self.subcase_params)
         self.transcript = TranscriptElaboratorRuntime(solver=self.solver, time_discretization=self.time_discretization, fluent_run=self.fluent_run, subcase_params=self.subcase_params, max_film_time=5, max_transient_time=5)
+        self._start_transcript()
         self.transcript.print_to_fluent_console(f"Generated run folder {self.fluent_run.name}")
         self.info_dict.update({
             "subcase" : self.subcase_params._commissioncasesubcase_name,
@@ -131,7 +132,6 @@ class FluentSubcaseSolver:
         self._manage_solution_verbosity()
         self._manage_auto_save()
         self._manage_UDS_equations()
-        self._start_transcript()
         self._define_transcript_callback()
         self._manage_residuals()
         self.solver.settings.file.write(file_type="case", file_name=self.case_params.cas_file_path) #To avoid auto-save writing .cas file.
