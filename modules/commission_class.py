@@ -270,7 +270,7 @@ class FluentRun:
     def _build_out_files_dict(self, research_path:Path=None) -> dict[str,OutFileElaborated]:
         out_files_dict = self._file_list_generator(research_path=research_path, file_extension_list=[".out"])
         if not out_files_dict:
-            return []
+            return {}
         out_files_dict = [OutFileElaborated(item) for item in out_files_dict]
         out_files_dict = {item.name : item for item in out_files_dict}
         return out_files_dict
