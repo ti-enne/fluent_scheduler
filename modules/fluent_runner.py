@@ -36,6 +36,7 @@ class FluentSolver:
             "gpu" : gpu,
             "ui_mode" : "gui",
             "cwd" : r"F:\01_FLUENT_SIM\fluent_logs",
+            "start_transcript" : False,
             # "graphics_driver" : "none",
             # "server_info_file_name" : "server.txt"
         }
@@ -99,6 +100,8 @@ class FluentSubcaseSolver:
     def __init__(self, fluent_solver:FluentSolver, subcase_params:SubcaseParameters) -> None:
         self.fluent_solver = fluent_solver
         self.solver = fluent_solver.solver
+        # self.fluent_cwd = Path(self.solver.scheme.eval("(pwd)"))
+        # print(self.fluent_cwd)
         self.subcase_params = subcase_params
         self.case_params = self.subcase_params.parent_case
         self.commission_params = self.subcase_params.parent_commission
@@ -140,7 +143,7 @@ class FluentSubcaseSolver:
         self._solve_UDS_equations()
         self.solver.settings.parallel.timer.usage()
         self.solver.settings.file.stop_transcript()
-        self._write_fluent_settings()
+        # self._write_fluent_settings()
         self.end_time = datetime.datetime.now()       
         self.simulation_time = self.end_time - self.start_time
         self.solver.settings.file.write(file_type="case", file_name=self.case_params.cas_file_path)
@@ -185,7 +188,7 @@ class FluentSubcaseSolver:
 
     def _write_fluent_settings(self):
         save_path = self.fluent_run.path / f"{self.subcase_params.casesubcase_name}.flsettings"
-        self.solver.tui.file.write_settings(str(save_path))
+        self.solver.tui.file.write_settings(str(save_path.absolute()))
     
     def _manage_named_expressions(self):
         equations_dict = self.subcase_params.equations_dict
@@ -425,6 +428,7 @@ class FluentSubcaseSolver:
         self.spatial_discretization = FluentSpatialSchemes.SECOND_ORDER_UW.value
         discretization_schemes["mom"] = self.spatial_discretization
         self._manage_residuals()
+        self._manage_convergence_conditions(active=False)
         
         # STEADY
         if self.time_discretization == FluentTimeDiscretization.STEADY:
@@ -460,7 +464,7 @@ class FluentSubcaseSolver:
         self.info_dict["spatial_discretization"] = " and ".join((self.info_dict.get("spatial_discretization",""), self.spatial_discretization))
         self.info_dict["second_order_solve"] = f"Started at {start_at} , ended at: {end_at}, converged: {self.solver.rp_vars("solution/converged?")}"
 
-    def _solve_UDS_equations(self, iter:int=200):
+    def _solve_UDS_equations(self, iter:int=100):
         if len(self._uds_equations)==0:
             return []
         self._manage_UDS_equations(active=True)
@@ -470,14 +474,16 @@ class FluentSubcaseSolver:
         uds_equation_names = [item for item in discretization_schemes() if item.startswith("uds")]
         for eq in uds_equation_names:
             discretization_schemes[eq] = FluentSpatialSchemes.SECOND_ORDER_UW.value
-        if iter > self.subcase_params.second_order_iterations:
-            iter = self.subcase_params.second_order_iterations
+        # if iter > self.subcase_params.second_order_iterations:
+        #     iter = self.subcase_params.second_order_iterations
         self.solver.settings.solution.run_calculation.iter_count = iter
         try:
             self.solver.settings.solution.run_calculation.calculate()
         except RuntimeError:
             logger.info(f"Calculation {self.time_discretization.value} has been stopped.")
         self._manage_UDS_equations(active=False)
+        dat_file_path = self.case_params.folder_path / f"{self.subcase_params.casesubcase_name}.dat.h5"
+        self.solver.settings.file.write(file_type="data", file_name=dat_file_path.absolute()) #salvo il .dat
         logger.info("Finished UDS simulation")
             
     def _post_simulation_subcase(self):
